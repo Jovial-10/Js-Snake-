@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, queueTurn } from '../src/engine.js';
-import { createRng } from '../src/rng.js';
+import { createGame, step, queueTurn } from '../src/game/engine.js';
+import { createRng } from '../src/game/rng.js';
 
 const at = (x, y) => ({ x, y });
 

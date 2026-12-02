@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step } from '../src/engine.js';
-import { shift } from '../src/modes/shift.js';
-import { MODES, getMode } from '../src/modes/index.js';
+import { createGame, step } from '../src/game/engine.js';
+import { shift } from '../src/game/modes/shift.js';
+import { MODES, getMode } from '../src/game/modes/index.js';
 
 const at = (x, y) => ({ x, y });
 

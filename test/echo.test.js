@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, queueTurn, spawnFood } from '../src/engine.js';
-import { createEcho, ghostBodies } from '../src/modes/echo.js';
+import { createGame, step, queueTurn, spawnFood } from '../src/game/engine.js';
+import { createEcho, ghostBodies } from '../src/game/modes/echo.js';
 
 const at = (x, y) => ({ x, y });
 

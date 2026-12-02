@@ -5,7 +5,13 @@
 export const shift = {
   id: 'shift',
   name: 'Shift',
-  tagline: 'Every bite turns the world. Your keys don’t.',
+  tagline: 'Every bite turns the world.',
+  accent: '#ffb547',
+  rules: [
+    'Each orb rotates the board a quarter turn.',
+    'Your keys stay tied to the board, not the screen.',
+    'The glowing edge marks the board\u2019s true top.',
+  ],
 
   init(state) {
     state.modeState = { turns: 0 };
