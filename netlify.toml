@@ -1,0 +1,13 @@
+# Netlify reads this file when you connect the repo, so no dashboard setup is needed.
+[build]
+  command = "npm test && npm run build"   # a failing test stops the deploy
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Vite puts a content hash in asset file names, so they can be cached forever.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
