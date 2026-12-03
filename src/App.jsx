@@ -64,29 +64,41 @@ export default function App() {
         <span className="blob blob-c" />
       </div>
 
-      <header className="topbar">
-        {/* Pixel wordmark: a red "S" leading a green body, like the snake itself. */}
-        <h1 className="logo" aria-label="Snakey">
-          <span className="logo-s" aria-hidden="true">S</span>
-          <span className="logo-body" aria-hidden="true">nakey</span>
-        </h1>
-        <div className="toolbar">
-          <button type="button" className="icon-btn" aria-label="Leaderboard" data-tip="Leaderboard" onClick={() => openPanel('leaderboard')}>
-            <TrophyIcon />
-          </button>
-          <button type="button" className="icon-btn" aria-label="Customize snake" data-tip="Customize" onClick={() => openPanel('customize')}>
-            <PaletteIcon />
-          </button>
-          <SoundToggle on={soundOn} onToggle={() => setSoundOn((v) => !v)} />
+      {/* On phones the sidebar dissolves (display: contents) and its parts stack
+          around the board; on wide screens it is a column beside the board. */}
+      <aside className="sidebar">
+        <header className="topbar">
+          {/* Pixel wordmark: a red "S" leading a green body, like the snake itself. */}
+          <h1 className="logo" aria-label="Snakey">
+            <span className="logo-s" aria-hidden="true">S</span>
+            <span className="logo-body" aria-hidden="true">nakey</span>
+          </h1>
+          <div className="toolbar">
+            <button type="button" className="icon-btn" aria-label="Leaderboard" data-tip="Leaderboard" onClick={() => openPanel('leaderboard')}>
+              <TrophyIcon />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Customize snake" data-tip="Customize" onClick={() => openPanel('customize')}>
+              <PaletteIcon />
+            </button>
+            <SoundToggle on={soundOn} onToggle={() => setSoundOn((v) => !v)} />
+          </div>
+        </header>
+
+        <div className="selectors">
+          <ModeSwitcher modes={MODES} value={modeId} onChange={setModeId} locked={ui?.phase === 'playing'} />
+          <SpeedSwitcher speeds={SPEEDS} value={speedId} onChange={setSpeedId} locked={ui?.phase === 'playing'} />
         </div>
-      </header>
 
-      <div className="selectors">
-        <ModeSwitcher modes={MODES} value={modeId} onChange={setModeId} locked={ui?.phase === 'playing'} />
-        <SpeedSwitcher speeds={SPEEDS} value={speedId} onChange={setSpeedId} locked={ui?.phase === 'playing'} />
-      </div>
+        <Hud ui={ui} mode={mode} />
 
-      <Hud ui={ui} mode={mode} />
+        <footer className="hints">
+          <span className="hide-touch"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> move</span>
+          <span className="hide-touch"><kbd>Space</kbd> play / pause</span>
+          <span className="hide-touch"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> modes</span>
+          <span className="hide-touch"><kbd>[</kbd><kbd>]</kbd> speed</span>
+          <span className="touch-only">Swipe to turn · tap to pause</span>
+        </footer>
+      </aside>
 
       <GameStage
         game={game}
@@ -98,14 +110,6 @@ export default function App() {
 
       {panel === 'customize' && <CustomizePanel skin={skin} onChange={setSkin} onClose={closePanel} />}
       {panel === 'leaderboard' && <LeaderboardPanel leaderboard={leaderboard} initialMode={modeId} initialSpeed={speedId} onClose={closePanel} />}
-
-      <footer className="hints">
-        <span className="hide-touch"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> move</span>
-        <span className="hide-touch"><kbd>Space</kbd> play / pause</span>
-        <span className="hide-touch"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> modes</span>
-        <span className="hide-touch"><kbd>[</kbd><kbd>]</kbd> speed</span>
-        <span className="touch-only">Swipe to turn · tap to pause</span>
-      </footer>
     </div>
   );
 }

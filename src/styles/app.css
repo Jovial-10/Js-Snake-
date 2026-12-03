@@ -783,3 +783,53 @@ kbd {
 .speeds button[aria-pressed='true'] .speed-bars { color: var(--accent); }
 .chips-sm { margin: -4px 0 12px; }
 .chips-sm .chip { padding: 5px 4px; font-size: 13px; }
+
+/* ---------- Sidebar: invisible on phones, a column beside the board on wide screens ---------- */
+.sidebar { display: contents; }
+.topbar { order: 1; }
+.selectors { order: 2; }
+.hud { order: 3; }
+.stage { order: 4; }
+.hints { order: 5; }
+
+@media (min-width: 960px) {
+  :root {
+    --sidebar: 300px;
+    --board: clamp(380px, min(100dvh - 48px, 100vw - var(--sidebar) - 112px), 760px);
+  }
+  .app {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 48px;
+    min-height: 100dvh;
+    padding: 24px;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: var(--sidebar);
+    height: var(--board);
+  }
+  .topbar, .selectors, .hud, .hints { width: 100%; }
+  .selectors { flex-direction: column; }
+  .selectors .modes, .selectors .speeds { flex: none; width: 100%; max-width: none; }
+  .hud {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'score best' 'mode mode';
+    row-gap: 14px;
+  }
+  .hud > .stat:first-child { grid-area: score; }
+  .hud > .stat:last-child { grid-area: best; }
+  .hud-mode { grid-area: mode; justify-content: stretch; }
+  .hud-mode .widget { width: 100%; justify-content: flex-start; }
+  .hud-mode .widget:not(.widget-echo):not(.widget-shift) { align-items: flex-start; }
+  .hints {
+    margin-top: auto; /* pinned to the bottom of the sidebar */
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .stage { flex: none; }
+}
