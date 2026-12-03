@@ -8,7 +8,8 @@ export default function Modal({ title, onClose, children, wide = false, accent }
 
   useEffect(() => {
     const opener = document.activeElement;
-    ref.current?.querySelector('[data-autofocus], button, input')?.focus();
+    // Focus the marked control, or else the dialog itself (no ring on the close button).
+    (ref.current?.querySelector('[data-autofocus]') ?? ref.current)?.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -24,7 +25,7 @@ export default function Modal({ title, onClose, children, wide = false, accent }
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? ' modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref} style={accent ? { '--accent': accent } : undefined}>
+      <div className={`modal${wide ? ' modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1} style={accent ? { '--accent': accent } : undefined}>
         <header className="modal-head">
           <h2>{title}</h2>
           <button type="button" className="icon-btn icon-btn-sm" onClick={onClose} aria-label="Close">

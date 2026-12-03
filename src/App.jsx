@@ -8,7 +8,9 @@ import Hud from './components/Hud.jsx';
 import GameStage from './components/GameStage.jsx';
 import SoundToggle from './components/SoundToggle.jsx';
 import CustomizePanel from './components/CustomizePanel.jsx';
-import { PaletteIcon } from './components/icons.jsx';
+import LeaderboardPanel from './components/LeaderboardPanel.jsx';
+import { PaletteIcon, TrophyIcon } from './components/icons.jsx';
+import { useLeaderboard } from './hooks/useLeaderboard.js';
 import { normalizeSkin } from './game/skins.js';
 
 export default function App() {
@@ -30,6 +32,13 @@ export default function App() {
   };
   const closePanel = useCallback(() => setPanel(null), []);
   const ui = game.ui;
+  const leaderboard = useLeaderboard();
+  const { refresh } = leaderboard;
+
+  // Refresh the boards after each game so "did I make the top 10?" is current.
+  useEffect(() => {
+    if (ui?.phase === 'over') refresh();
+  }, [ui?.phase, refresh]);
 
   useEffect(() => save('mode', modeId), [modeId]);
   useEffect(() => save('skin', skin), [skin]);
@@ -52,6 +61,9 @@ export default function App() {
           Echo<span>Snake</span>
         </h1>
         <div className="toolbar">
+          <button type="button" className="icon-btn" aria-label="Leaderboard" data-tip="Leaderboard" onClick={() => openPanel('leaderboard')}>
+            <TrophyIcon />
+          </button>
           <button type="button" className="icon-btn" aria-label="Customize snake" data-tip="Customize" onClick={() => openPanel('customize')}>
             <PaletteIcon />
           </button>
@@ -68,9 +80,10 @@ export default function App() {
 
       <Hud ui={ui} mode={mode} />
 
-      <GameStage game={game} mode={mode} />
+      <GameStage game={game} mode={mode} leaderboard={leaderboard} onShowBoard={() => openPanel('leaderboard')} />
 
       {panel === 'customize' && <CustomizePanel skin={skin} onChange={setSkin} onClose={closePanel} />}
+      {panel === 'leaderboard' && <LeaderboardPanel leaderboard={leaderboard} initialMode={modeId} onClose={closePanel} />}
 
       <footer className="hints">
         <span className="hide-touch"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> move</span>

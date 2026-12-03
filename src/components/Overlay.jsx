@@ -5,7 +5,9 @@ const DEATH = {
   echo: 'Your past caught up',
 };
 
-export default function Overlay({ ui, mode, onPrimary }) {
+import ScoreSubmit from './ScoreSubmit.jsx';
+
+export default function Overlay({ ui, mode, onPrimary, leaderboard, getRun, onShowBoard }) {
   const phase = ui?.phase ?? 'ready';
   const visible = phase !== 'playing';
 
@@ -15,6 +17,9 @@ export default function Overlay({ ui, mode, onPrimary }) {
         {phase === 'ready' && <Ready mode={mode} best={ui?.best ?? 0} />}
         {phase === 'paused' && <Paused />}
         {phase === 'over' && <GameOver ui={ui} />}
+        {phase === 'over' && leaderboard && (
+          <ScoreSubmit score={ui.score} mode={mode} leaderboard={leaderboard} getRun={getRun} onShowBoard={onShowBoard} />
+        )}
 
         <button
           type="button"

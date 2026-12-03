@@ -103,7 +103,7 @@ export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {
     onTouchEnd(e) {
       const s = touch.current;
       touch.current = null;
-      if (s && !s.turned && !e.target.closest('button')) {
+      if (s && !s.turned && !e.target.closest('button, input, form, a')) {
         e.preventDefault(); // no ghost click afterwards
         ctlRef.current.primary();
       }
@@ -113,6 +113,7 @@ export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {
   const actions = {
     primary: () => ctlRef.current?.primary(),
     pause: () => ctlRef.current?.pause(),
+    getRun: () => ctlRef.current?.getRun(),
   };
 
   return { canvasRef, stageRef, stageHandlers, ui, actions };

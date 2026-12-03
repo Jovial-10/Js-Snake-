@@ -6,8 +6,9 @@ import { ghostBodies } from './modes/echo.js';
 import { createRenderer, PALETTE } from './render.js';
 import { sound } from './sound.js';
 import { load, save } from './storage.js';
+import { recordTurn, BOARD_SIZE } from './replay.js';
 
-export const BOARD_SIZE = 20;
+export { BOARD_SIZE };
 export const TICK_MS = 125; // 8 moves a second, so Echo's 80-tick gap is 10s
 
 export function createController(canvas, { onChange }) {
@@ -18,6 +19,7 @@ export function createController(canvas, { onChange }) {
   let acc = 0;
   let last = 0;
   let deathAt = 0;
+  let turns = []; // [tick, dir] for every heading change, so the run can be verified
   let isNewBest = false;
   let raf = 0;
 
@@ -52,6 +54,7 @@ export function createController(canvas, { onChange }) {
 
   function reset() {
     game = createGame({ size: BOARD_SIZE, seed: Date.now(), mode });
+    turns = [];
     phase = 'ready';
     deathAt = 0;
     isNewBest = false;
@@ -91,7 +94,9 @@ export function createController(canvas, { onChange }) {
   function tick() {
     const head = game.snake[0];
     const ateAt = game.food;
+    const prevDir = game.dir;
     const ev = step(game);
+    recordTurn(turns, game, prevDir);
 
     if (ev.ate) {
       renderer.burst(ateAt, PALETTE.food);
@@ -153,6 +158,11 @@ export function createController(canvas, { onChange }) {
     setSkin: renderer.setSkin,
     run,
     destroy,
+    // The finished run, ready to send to the leaderboard.
+    getRun() {
+      if (phase !== 'over') return null;
+      return { mode: mode.id, seed: game.seed, turns: [...turns], ticks: game.tick, score: game.score };
+    },
     get game() {
       return game;
     },
