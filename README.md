@@ -54,17 +54,6 @@ npm run preview  # try the final website locally
 
 Tip: add `?debug` to the address (like `http://localhost:5173/?debug`) and type `snake.game` in the browser console to inspect the live game.
 
-## Put it online (Netlify)
-
-The settings are already in `netlify.toml`.
-
-1. Push this repo to GitHub.
-2. On [Netlify](https://app.netlify.com), choose **Add new site → Import an existing project** and pick the repo.
-3. Click **Deploy**. Netlify runs the tests, builds the game, and gives you a link.
-
-The leaderboard runs as a small Netlify Function (`netlify/functions/scores.mjs`) and keeps scores in Netlify Blobs, Netlify's built-in storage. There is no database to set up and nothing extra to configure.
-
-Every time you push to the main branch after that, Netlify updates the site on its own. If a test fails, it won't publish the broken version.
 
 ## How it works
 
