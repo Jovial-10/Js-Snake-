@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MODES, getMode } from './game/modes/index.js';
 import { sound } from './game/sound.js';
 import { load, save } from './game/storage.js';
@@ -7,18 +7,32 @@ import ModeSwitcher from './components/ModeSwitcher.jsx';
 import Hud from './components/Hud.jsx';
 import GameStage from './components/GameStage.jsx';
 import SoundToggle from './components/SoundToggle.jsx';
+import CustomizePanel from './components/CustomizePanel.jsx';
+import { PaletteIcon } from './components/icons.jsx';
+import { normalizeSkin } from './game/skins.js';
 
 export default function App() {
   const [modeId, setModeId] = useState(() => getMode(load('mode')).id);
   const [soundOn, setSoundOn] = useState(() => load('sound', true));
+  const [skin, setSkin] = useState(() => normalizeSkin(load('skin')));
+  const [panel, setPanel] = useState(null); // null | 'customize' | 'leaderboard'
   const mode = getMode(modeId);
 
   const game = useSnakeGame(mode, {
+    skin,
+    inputBlocked: panel !== null,
     onModeKey: (i) => MODES[i] && setModeId(MODES[i].id),
   });
+
+  const openPanel = (name) => {
+    game.actions.pause();
+    setPanel(name);
+  };
+  const closePanel = useCallback(() => setPanel(null), []);
   const ui = game.ui;
 
   useEffect(() => save('mode', modeId), [modeId]);
+  useEffect(() => save('skin', skin), [skin]);
   useEffect(() => {
     sound.setEnabled(soundOn);
     save('sound', soundOn);
@@ -37,7 +51,12 @@ export default function App() {
           <span className="logo-mark" aria-hidden="true" />
           Echo<span>Snake</span>
         </h1>
-        <SoundToggle on={soundOn} onToggle={() => setSoundOn((v) => !v)} />
+        <div className="toolbar">
+          <button type="button" className="icon-btn" aria-label="Customize snake" data-tip="Customize" onClick={() => openPanel('customize')}>
+            <PaletteIcon />
+          </button>
+          <SoundToggle on={soundOn} onToggle={() => setSoundOn((v) => !v)} />
+        </div>
       </header>
 
       <ModeSwitcher
@@ -50,6 +69,8 @@ export default function App() {
       <Hud ui={ui} mode={mode} />
 
       <GameStage game={game} mode={mode} />
+
+      {panel === 'customize' && <CustomizePanel skin={skin} onChange={setSkin} onClose={closePanel} />}
 
       <footer className="hints">
         <span className="hide-touch"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> move</span>

@@ -11,7 +11,7 @@ const KEY_DIRS = {
 
 const SWIPE_MIN_PX = 24;
 
-export function useSnakeGame(mode, { onModeKey } = {}) {
+export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {}) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const ctlRef = useRef(null);
@@ -19,7 +19,7 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
 
   // Latest values for listeners that are attached once.
   const live = useRef({});
-  live.current = { ui, onModeKey };
+  live.current = { ui, onModeKey, inputBlocked };
 
   useEffect(() => {
     const ctl = createController(canvasRef.current, { onChange: setUi });
@@ -44,10 +44,16 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
     ctlRef.current?.setMode(mode);
   }, [mode]);
 
+  useEffect(() => {
+    if (skin) ctlRef.current?.setSkin(skin);
+  }, [skin]);
+
   // Keyboard
   useEffect(() => {
     function onKey(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Leave keys alone while a panel is open or someone is typing a name.
+      if (live.current.inputBlocked || e.target.closest?.('input, textarea, [role="dialog"]')) return;
       const ctl = ctlRef.current;
       const dir = KEY_DIRS[e.key];
       if (dir) {

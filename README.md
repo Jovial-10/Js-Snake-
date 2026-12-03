@@ -20,6 +20,10 @@ The classic snake game, with a twist or two. Pick a mode and play right in your 
 
 Your best score for each mode is saved in your browser.
 
+### Make it yours
+
+Click the palette button (top right) to pick your snake's **color** (Mint, Sky, Violet, Amber, Rose, Frost) and **pattern** (Solid, Fade, Stripes, Scales, Rainbow). A little preview shows the result right away, and your choice is remembered next time.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 20 or newer.
@@ -92,6 +96,7 @@ src/
     modes/             Classic, Echo, Shift, plus the list of modes
     controller.js      the loop that runs the game 8 steps a second
     render.js          draws the pixel-art board, snake, and effects
+    skins.js           snake colors and patterns
     sound.js           little sound effects, made in code
   hooks/useSnakeGame.js  links the game to React (keys, swipes, resizing)
   components/        the menus, score bar, and buttons
