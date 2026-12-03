@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Echo Snake: classic snake plus twist modes (Echo, Shift), built for a public portfolio/hackathon showcase. React + Vite front end, deployed on Netlify.
+Snakey: classic snake plus twist modes (Echo, Shift), built for a public portfolio/hackathon showcase. React + Vite front end, deployed on Netlify.
 
 ## Commands
 

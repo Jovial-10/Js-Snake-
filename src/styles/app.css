@@ -89,28 +89,19 @@ button { font: inherit; color: inherit; }
 
 .logo {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(22px, 5vw, 28px);
-  letter-spacing: -0.02em;
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1;
+  letter-spacing: 0.02em;
 }
-.logo > span:last-child {
-  color: var(--accent);
-  transition: color 0.6s var(--ease-out);
+.logo-s {
+  color: #ff5d7a;
+  text-shadow: 0 0 14px rgba(255, 93, 122, 0.55);
 }
-.logo-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background:
-    radial-gradient(circle at 72% 72%, var(--danger) 0 3px, transparent 3.5px),
-    linear-gradient(var(--accent), var(--accent)) 4px 11px / 14px 4px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) 14px 6px / 4px 9px no-repeat,
-    var(--surface-strong);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+.logo-body {
+  color: #5ee08a;
+  text-shadow: 0 0 14px rgba(94, 224, 138, 0.45);
 }
 
 .icon-btn {

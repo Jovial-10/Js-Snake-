@@ -56,9 +56,10 @@ export default function App() {
       </div>
 
       <header className="topbar">
-        <h1 className="logo">
-          <span className="logo-mark" aria-hidden="true" />
-          Echo<span>Snake</span>
+        {/* Pixel wordmark: a red "S" leading a green body, like the snake itself. */}
+        <h1 className="logo" aria-label="Snakey">
+          <span className="logo-s" aria-hidden="true">S</span>
+          <span className="logo-body" aria-hidden="true">nakey</span>
         </h1>
         <div className="toolbar">
           <button type="button" className="icon-btn" aria-label="Leaderboard" data-tip="Leaderboard" onClick={() => openPanel('leaderboard')}>

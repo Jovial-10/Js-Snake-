@@ -1,4 +1,4 @@
-# Echo Snake
+# Snakey
 
 The classic snake game, with a twist or two. Pick a mode and play right in your browser.
 
