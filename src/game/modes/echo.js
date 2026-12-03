@@ -10,7 +10,7 @@ export function createEcho({ interval = 80, grace = 8, maxGhosts = 4 } = {}) {
     tagline: 'Race your own past.',
     accent: '#9aa8ff',
     rules: [
-      'Every 10 seconds, a ghost replays your run from the start.',
+      'Every 80 moves, a ghost replays your run from the start. The ring shows when.',
       'Touching a solid ghost ends the game.',
       'Each ghost on the board adds +1 to every orb.',
     ],

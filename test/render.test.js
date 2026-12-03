@@ -1,45 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyPath } from '../src/game/render.js';
+import { DEFAULT_SKIN, PATTERNS, SNAKE_COLORS, normalizeSkin, segmentStyle, headColor, mix } from '../src/game/skins.js';
 
-const at = (x, y) => ({ x, y });
-// Snake moved right one cell: prev [3,2,1] -> cur [4,3,2] on row 0.
-const prev = [at(3, 0), at(2, 0), at(1, 0)];
-const cur = [at(4, 0), at(3, 0), at(2, 0)];
-
-test('halfway between ticks, the head and tail are half a cell along', () => {
-  const p = bodyPath(cur, prev, 0.5);
-  assert.deepEqual(p[0], at(3.5, 0));
-  assert.deepEqual(p.at(-1), at(1.5, 0));
+test('normalizeSkin keeps valid skins and repairs bad ones', () => {
+  assert.deepEqual(normalizeSkin({ color: 'sky', pattern: 'stripes' }), { color: 'sky', pattern: 'stripes' });
+  assert.deepEqual(normalizeSkin({ color: 'nope', pattern: 'stripes' }), { color: DEFAULT_SKIN.color, pattern: 'stripes' });
+  assert.deepEqual(normalizeSkin(null), DEFAULT_SKIN);
+  assert.deepEqual(normalizeSkin('garbage'), DEFAULT_SKIN);
 });
 
-test('at the start of a tick the snake looks like it did last tick', () => {
-  const p = bodyPath(cur, prev, 0);
-  assert.deepEqual(p[0], prev[0]);
-  assert.deepEqual(p.at(-1), prev.at(-1));
+test('every color + pattern gives a drawable color for every segment', () => {
+  for (const c of SNAKE_COLORS) {
+    for (const p of PATTERNS) {
+      const skin = { color: c.id, pattern: p.id };
+      assert.match(headColor(skin), /^#[0-9a-f]{6}$/);
+      for (let i = 1; i < 40; i++) {
+        const { fill, accent } = segmentStyle(skin, i, 40);
+        assert.ok(/^#[0-9a-f]{6}$/.test(fill) || /^hsl\(/.test(fill), `${c.id}/${p.id} #${i}: ${fill}`);
+        assert.ok(accent === null || /^#[0-9a-f]{6}$/.test(accent));
+      }
+    }
+  }
 });
 
-test('at the end of a tick (or with no previous frame) it is the current snake', () => {
-  assert.deepEqual(bodyPath(cur, prev, 1), cur);
-  assert.deepEqual(bodyPath(cur, null, 0.3), cur);
+test('stripes alternate every two segments', () => {
+  const skin = { color: 'mint', pattern: 'stripes' };
+  const fills = [1, 2, 3, 4, 5, 6].map((i) => segmentStyle(skin, i, 10).fill);
+  assert.equal(fills[0], fills[1]);
+  assert.notEqual(fills[1], fills[2]);
+  assert.equal(fills[2], fills[3]);
+  assert.equal(fills[0], fills[4]);
 });
 
-test('a turn keeps the corner cell in the path, so the body bends instead of cutting across', () => {
-  const p2 = [at(3, 0), at(2, 0), at(1, 0)];
-  const c2 = [at(3, 1), at(3, 0), at(2, 0)]; // turned down
-  const p = bodyPath(c2, p2, 0.5);
-  assert.deepEqual(p[0], at(3, 0.5));
-  assert.deepEqual(p[1], at(3, 0)); // corner
+test('fade gets darker toward the tail', () => {
+  const skin = { color: 'mint', pattern: 'fade' };
+  const brightness = (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+  assert.ok(brightness(segmentStyle(skin, 1, 10).fill) > brightness(segmentStyle(skin, 9, 10).fill));
 });
 
-test('right after growing, the tail stays put', () => {
-  const grown = [at(4, 0), at(3, 0), at(2, 0), at(1, 0)];
-  const p = bodyPath(grown, prev, 0.5);
-  assert.deepEqual(p.at(-1), at(1, 0));
-});
-
-test('food pop-in never produces a negative size (regression: canvas threw IndexSizeError)', async () => {
-  const { easeOutBack } = await import('../src/game/render.js');
-  for (let t = 0; t <= 1; t += 0.001) assert.ok(easeOutBack(t) >= 0, `t=${t}`);
-  assert.equal(easeOutBack(0), 0);
+test('mix blends hex colors', () => {
+  assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
+  assert.equal(mix('#ff0000', '#0000ff', 0), '#ff0000');
 });

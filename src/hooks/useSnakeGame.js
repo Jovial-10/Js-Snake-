@@ -11,7 +11,7 @@ const KEY_DIRS = {
 
 const SWIPE_MIN_PX = 24;
 
-export function useSnakeGame(mode, { onModeKey } = {}) {
+export function useSnakeGame(mode, { skin, speedId, inputBlocked = false, onModeKey, onSpeedKey } = {}) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const ctlRef = useRef(null);
@@ -19,7 +19,7 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
 
   // Latest values for listeners that are attached once.
   const live = useRef({});
-  live.current = { ui, onModeKey };
+  live.current = { ui, onModeKey, onSpeedKey, inputBlocked };
 
   useEffect(() => {
     const ctl = createController(canvasRef.current, { onChange: setUi });
@@ -44,10 +44,20 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
     ctlRef.current?.setMode(mode);
   }, [mode]);
 
+  useEffect(() => {
+    if (skin) ctlRef.current?.setSkin(skin);
+  }, [skin]);
+
+  useEffect(() => {
+    if (speedId) ctlRef.current?.setSpeed(speedId);
+  }, [speedId]);
+
   // Keyboard
   useEffect(() => {
     function onKey(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Leave keys alone while a panel is open or someone is typing a name.
+      if (live.current.inputBlocked || e.target.closest?.('input, textarea, [role="dialog"]')) return;
       const ctl = ctlRef.current;
       const dir = KEY_DIRS[e.key];
       if (dir) {
@@ -60,6 +70,8 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
         ctl.pause();
       } else if (/^[1-9]$/.test(e.key) && live.current.ui?.phase !== 'playing') {
         live.current.onModeKey?.(Number(e.key) - 1);
+      } else if ((e.key === '[' || e.key === ']') && live.current.ui?.phase !== 'playing') {
+        live.current.onSpeedKey?.(e.key === ']' ? 1 : -1);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -97,7 +109,7 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
     onTouchEnd(e) {
       const s = touch.current;
       touch.current = null;
-      if (s && !s.turned && !e.target.closest('button')) {
+      if (s && !s.turned && !e.target.closest('button, input, form, a')) {
         e.preventDefault(); // no ghost click afterwards
         ctlRef.current.primary();
       }
@@ -107,6 +119,7 @@ export function useSnakeGame(mode, { onModeKey } = {}) {
   const actions = {
     primary: () => ctlRef.current?.primary(),
     pause: () => ctlRef.current?.pause(),
+    getRun: () => ctlRef.current?.getRun(),
   };
 
   return { canvasRef, stageRef, stageHandlers, ui, actions };

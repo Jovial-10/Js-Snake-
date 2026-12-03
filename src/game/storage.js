@@ -1,5 +1,5 @@
 // localStorage that never throws (private browsing can block it).
-const PREFIX = 'echo-snake:';
+const PREFIX = 'snakey:';
 
 export function load(key, fallback = null) {
   try {

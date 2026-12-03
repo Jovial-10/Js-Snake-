@@ -6,29 +6,32 @@ import { ghostBodies } from './modes/echo.js';
 import { createRenderer, PALETTE } from './render.js';
 import { sound } from './sound.js';
 import { load, save } from './storage.js';
+import { recordTurn, BOARD_SIZE } from './replay.js';
 
-export const BOARD_SIZE = 20;
-export const TICK_MS = 125; // 8 moves a second, so Echo's 80-tick gap is 10s
+export { BOARD_SIZE };
+import { getSpeed, DEFAULT_SPEED } from './speeds.js';
 
 export function createController(canvas, { onChange }) {
   const renderer = createRenderer(canvas);
   let mode = null;
   let game = null;
   let phase = 'ready'; // 'ready' | 'playing' | 'paused' | 'over'
-  let prevSnake = null;
   let acc = 0;
   let last = 0;
   let deathAt = 0;
+  let turns = []; // [tick, dir] for every heading change, so the run can be verified
   let isNewBest = false;
   let raf = 0;
 
-  const bestKey = () => `best:${mode.id}`;
+  let speed = getSpeed(DEFAULT_SPEED);
+  const bestKey = () => `best:${mode.id}:${speed.id}`;
 
   function ui() {
     const ghosts = mode.id === 'echo' ? ghostBodies(game) : [];
     return {
       phase,
       modeId: mode.id,
+      speedId: speed.id,
       score: game.score,
       best: load(bestKey(), 0),
       isNewBest,
@@ -46,6 +49,13 @@ export function createController(canvas, { onChange }) {
 
   const emit = () => onChange(ui());
 
+  // Speed can only change between games, never mid-run.
+  function setSpeed(id) {
+    speed = getSpeed(id);
+    if (phase === 'playing' || phase === 'paused') reset();
+    else emit();
+  }
+
   function setMode(next) {
     mode = next;
     reset();
@@ -53,8 +63,8 @@ export function createController(canvas, { onChange }) {
 
   function reset() {
     game = createGame({ size: BOARD_SIZE, seed: Date.now(), mode });
+    turns = [];
     phase = 'ready';
-    prevSnake = null;
     deathAt = 0;
     isNewBest = false;
     renderer.clearEffects();
@@ -91,10 +101,11 @@ export function createController(canvas, { onChange }) {
   }
 
   function tick() {
-    prevSnake = game.snake.map((c) => ({ ...c }));
     const head = game.snake[0];
     const ateAt = game.food;
+    const prevDir = game.dir;
     const ev = step(game);
+    recordTurn(turns, game, prevDir);
 
     if (ev.ate) {
       renderer.burst(ateAt, PALETTE.food);
@@ -110,7 +121,6 @@ export function createController(canvas, { onChange }) {
     if (ev.died) {
       phase = 'over';
       deathAt = performance.now();
-      prevSnake = null;
       renderer.burst(head, PALETTE.danger, 22);
       sound.die();
       const best = load(bestKey(), 0);
@@ -130,14 +140,14 @@ export function createController(canvas, { onChange }) {
     if (phase === 'playing') {
       acc += now - last;
       last = now;
-      acc = Math.min(acc, TICK_MS * 3); // don't fast-forward after a hitch
-      while (acc >= TICK_MS && phase === 'playing') {
-        acc -= TICK_MS;
+      const tickMs = speed.tickMs;
+      acc = Math.min(acc, tickMs * 3); // don't fast-forward after a hitch
+      while (acc >= tickMs && phase === 'playing') {
+        acc -= tickMs;
         tick();
       }
     }
-    const alpha = phase === 'playing' || phase === 'paused' ? acc / TICK_MS : 1;
-    renderer.draw(game, { alpha, prevSnake: phase === 'over' ? null : prevSnake, now, deathAt });
+    renderer.draw(game, { now, deathAt });
   }
 
   function run() {
@@ -150,13 +160,20 @@ export function createController(canvas, { onChange }) {
 
   return {
     setMode,
+    setSpeed,
     start,
     pause,
     primary,
     turn,
     resize: renderer.resize,
+    setSkin: renderer.setSkin,
     run,
     destroy,
+    // The finished run, ready to send to the leaderboard.
+    getRun() {
+      if (phase !== 'over') return null;
+      return { mode: mode.id, speed: speed.id, seed: game.seed, turns: [...turns], ticks: game.tick, score: game.score };
+    },
     get game() {
       return game;
     },

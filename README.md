@@ -1,4 +1,4 @@
-# Echo Snake
+# Snakey
 
 The classic snake game, with a twist or two. Pick a mode and play right in your browser.
 
@@ -7,7 +7,7 @@ The classic snake game, with a twist or two. Pick a mode and play right in your 
 | Mode | What's different |
 |------|------------------|
 | **Classic** | The original. Eat orbs, grow longer, and don't crash into a wall or your own tail. |
-| **Echo** | Every 10 seconds, a ghost of you appears and replays your run from the very start. Touch a ghost and you lose. The more ghosts on the board, the more each orb is worth. |
+| **Echo** | Every 80 moves, a ghost of you appears and replays your run from the very start. Touch a ghost and you lose. The more ghosts on the board, the more each orb is worth. |
 | **Shift** | Every orb you eat turns the whole board a quarter turn. Your arrow keys don't turn with it, so "up" still means the board's top edge, wherever that is now. A glowing bar marks the top. |
 
 ## How to play
@@ -17,8 +17,21 @@ The classic snake game, with a twist or two. Pick a mode and play right in your 
 | Move | Arrow keys or WASD | Swipe |
 | Start / pause | Space | Tap the board |
 | Switch mode | 1, 2, 3 (or click a mode) | Tap a mode |
+| Change speed | [ and ] (or click Slow, Medium, Fast) | Tap a speed |
 
-Your best score for each mode is saved in your browser.
+### Speed
+
+Pick **Slow**, **Medium**, or **Fast** next to the modes. Medium is the classic pace (8 moves a second), Slow is about 6, and Fast is about 12. You can only change speed between games. Your best score is saved separately for every mode and speed.
+
+### Leaderboard
+
+Click the trophy button to see the top 10 players for each mode and speed (so Fast players only compete with other Fast players). When a run is good enough, the game-over screen asks for your name so you can join the board.
+
+To keep it fair, the game doesn't just send your score. It sends the list of turns you made, and the server replays your whole game with the same rules to work out the real score. A made-up score won't match, so it gets turned away.
+
+### Make it yours
+
+Click the palette button (top right) to pick your snake's **color** (Mint, Sky, Violet, Amber, Rose, Frost) and **pattern** (Solid, Fade, Stripes, Scales, Rainbow). A little preview shows the result right away, and your choice is remembered next time.
 
 ## Run it on your computer
 
@@ -28,6 +41,8 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 npm install      # first time only
 npm run dev      # opens a local server, usually http://localhost:5173
 ```
+
+The leaderboard works locally too. It uses a pretend in-memory store that empties when you stop the server.
 
 Other commands:
 
@@ -47,6 +62,8 @@ The settings are already in `netlify.toml`.
 2. On [Netlify](https://app.netlify.com), choose **Add new site → Import an existing project** and pick the repo.
 3. Click **Deploy**. Netlify runs the tests, builds the game, and gives you a link.
 
+The leaderboard runs as a small Netlify Function (`netlify/functions/scores.mjs`) and keeps scores in Netlify Blobs, Netlify's built-in storage. There is no database to set up and nothing extra to configure.
+
 Every time you push to the main branch after that, Netlify updates the site on its own. If a test fails, it won't publish the broken version.
 
 ## How it works
@@ -55,8 +72,9 @@ The game is split in two parts:
 
 - **The game rules** (`src/game/`) are plain JavaScript. They know nothing about the screen, which makes them easy to test.
 - **The interface** (`src/App.jsx`, `src/components/`) is built with React. It shows the menus, score, and buttons.
+- **The leaderboard server** (`server/`, `netlify/functions/`) checks and saves scores.
 
-The game moves 8 steps per second. The screen redraws about 60 times per second, and in between steps it slides the snake smoothly from one square to the next.
+The snake moves one square at a time, 8 times per second. The board is pixel art: it's drawn on a tiny 160×160 picture and blown up with sharp edges, then a soft glow is added on top so the colors shine.
 
 ```mermaid
 flowchart TD
@@ -69,12 +87,17 @@ flowchart TD
 
     Ctl --> Loop{Every screen frame}
     Loop -->|125 ms have passed| Step[Move the snake one square<br/>engine.js]
-    Loop -->|always| Draw[Draw the board, sliding<br/>the snake between squares<br/>render.js]
+    Loop -->|always| Draw[Draw the pixel-art board<br/>and add the glow<br/>render.js]
 
     Step --> Mode[Mode adds its twist<br/>Classic, Echo or Shift]
     Mode --> Check{What happened?}
     Check -->|Ate an orb| Eat[Grow, add points,<br/>new orb, sparkles and sound]
     Check -->|Hit wall, tail or ghost| Over[Game over<br/>save best score]
+    Over --> Name([Player types a name<br/>and submits])
+    Name --> API[Netlify Function<br/>/api/scores]
+    API --> Replay{Server replays the run<br/>with the same rules.<br/>Does the score match?}
+    Replay -->|Yes| Board[(Top 10 per mode<br/>in Netlify Blobs)]
+    Replay -->|No| Reject[Rejected]
     Check -->|Nothing special| Loop
 
     Eat --> UI[Update score and HUD]
@@ -91,12 +114,22 @@ src/
     engine.js          rules: moving, eating, crashing
     modes/             Classic, Echo, Shift, plus the list of modes
     controller.js      the loop that runs the game 8 steps a second
-    render.js          draws everything on the canvas
+    render.js          draws the pixel-art board, snake, and effects
+    skins.js           snake colors and patterns
+    speeds.js          Slow, Medium, and Fast
+    replay.js          records your turns and replays a run to check its score
+    api.js             talks to the leaderboard
     sound.js           little sound effects, made in code
   hooks/useSnakeGame.js  links the game to React (keys, swipes, resizing)
-  components/        the menus, score bar, and buttons
+  hooks/useLeaderboard.js  loads and submits leaderboard scores
+  components/        the menus, score bar, panels, and buttons
   styles/app.css     the look
-test/                tests for the game rules
+server/
+  leaderboard.js     the leaderboard rules: check names, replay runs, keep the top 10
+  dev-api.js         runs the leaderboard locally during npm run dev
+netlify/functions/
+  scores.mjs         the leaderboard online (uses Netlify Blobs for storage)
+test/                tests for the game rules and the leaderboard
 ```
 
 ### Adding a new mode

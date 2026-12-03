@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Echo Snake: classic snake plus twist modes (Echo, Shift), built for a public portfolio/hackathon showcase. React + Vite front end, deployed on Netlify.
+Snakey: classic snake plus twist modes (Echo, Shift), built for a public portfolio/hackathon showcase. React + Vite front end, deployed on Netlify.
 
 ## Commands
 
@@ -19,8 +19,18 @@ Two layers. Keep them separate.
    - `engine.js`: pure, deterministic rules. `createGame`, `step`, `queueTurn`, `spawnFood`. Mutates the state object passed in. Seeded RNG (`rng.js`) makes games reproducible in tests.
    - `modes/*.js`: a mode is a plain object with optional hooks: `init`, `onEat`, `afterMove` (return a death cause string to end the game), `blockedCells`, `foodValue`, plus UI metadata `name`, `tagline`, `accent`, `rules`. Register in `modes/index.js`.
    - `controller.js`: owns the fixed-step loop (`TICK_MS = 125`, so 8 ticks/s), phases (`ready | playing | paused | over`), effects, sound, best scores. Emits a small `ui` snapshot via `onChange`, only on ticks and phase changes, never every frame.
-   - `render.js`: canvas drawing at 60fps. `bodyPath()` interpolates between the previous and current tick for smooth movement. Draws only; never mutates game state.
-2. **React (`src/App.jsx`, `src/components/`, `src/hooks/useSnakeGame.js`)**: menus, HUD, overlay, input. The hook creates one controller for the page's lifetime and forwards keyboard/touch input to it.
+   - `render.js`: pixel-art drawing at 60fps. Draws on a low-res canvas (`CELL_PX = 8` pixels per square), scales it up with smoothing off, and adds a blurred glow layer. Movement snaps a whole square per tick (the user chose this over gliding). Draws only; never mutates game state.
+   - `skins.js`: snake colors and patterns (pure functions, unit tested).
+   - `speeds.js`: Slow/Medium/Fast tick lengths. Speed is presentation only: the controller uses `speed.tickMs` for its loop, the rules stay tick-based, so replays don't need it. Speed can only change between games. Best scores are per mode + speed.
+2. **React (`src/App.jsx`, `src/components/`, `src/hooks/`)**: menus, HUD, overlay, panels (customize, leaderboard), input. `useSnakeGame` creates one controller for the page's lifetime and forwards keyboard/touch input to it; it ignores keys while a panel is open or an input has focus. `useLeaderboard` loads boards and submits runs.
+3. **Leaderboard server (`server/`, `netlify/functions/scores.mjs`)**: `GET/POST /api/scores`. `server/leaderboard.js` holds all logic and takes the store as a parameter: Netlify Blobs in production (one JSON top-10 list per mode, written with `onlyIfMatch` etag compare-and-set plus retry), `createMemoryStore()` in tests and in the Vite dev/preview plugin (`server/dev-api.js`).
+
+### Anti-cheat: runs are replayed
+
+The client never submits a bare score. `controller.js` records `[tick, dir]` on every heading change (`replay.js#recordTurn`), and the server re-runs the game from `{ mode, seed, turns, ticks }` with `replayRun()` and only accepts the run if it ends in a crash at exactly `ticks` with the claimed score. Consequences:
+- **The engine and modes must stay deterministic.** Use `state.rng`, never `Math.random`, in anything that affects game state (`Math.random` is fine in the renderer).
+- Changing rules (board size, tick-based timings like Echo's `interval`, food values) means new runs replay under the new rules. Stored entries are unaffected.
+- Leaderboards are per mode + speed (blob key `mode:speed`, user's choice). The server can't verify wall-clock speed, so the speed label is trusted. Accepted trade-off. A run (seed) can only appear once across a mode's speed boards (409).
 
 Mode-specific behavior worth knowing:
 - **Echo**: `modeState.history[t]` is the snake at tick t. A ghost born at tick B shows `history[now - B]`. Ghosts are harmless for `grace` ticks. Only the player's head colliding with an active ghost kills.

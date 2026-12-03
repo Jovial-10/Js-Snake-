@@ -5,16 +5,21 @@ const DEATH = {
   echo: 'Your past caught up',
 };
 
-export default function Overlay({ ui, mode, onPrimary }) {
+import ScoreSubmit from './ScoreSubmit.jsx';
+
+export default function Overlay({ ui, mode, speed, onPrimary, leaderboard, getRun, onShowBoard }) {
   const phase = ui?.phase ?? 'ready';
   const visible = phase !== 'playing';
 
   return (
     <div className={`overlay${visible ? ' is-visible' : ''}`} aria-hidden={!visible}>
-      <div className="card" key={`${phase}-${mode.id}`}>
-        {phase === 'ready' && <Ready mode={mode} best={ui?.best ?? 0} />}
+      <div className="card" key={`${phase}-${mode.id}-${speed.id}`}>
+        {phase === 'ready' && <Ready mode={mode} speed={speed} best={ui?.best ?? 0} />}
         {phase === 'paused' && <Paused />}
         {phase === 'over' && <GameOver ui={ui} />}
+        {phase === 'over' && leaderboard && (
+          <ScoreSubmit score={ui.score} mode={mode} speed={speed} leaderboard={leaderboard} getRun={getRun} onShowBoard={onShowBoard} />
+        )}
 
         <button
           type="button"
@@ -39,17 +44,23 @@ export default function Overlay({ ui, mode, onPrimary }) {
   );
 }
 
-function Ready({ mode, best }) {
+function Ready({ mode, speed, best }) {
   return (
     <>
-      <p className="eyebrow">{mode.name} mode</p>
+      <p className="eyebrow">
+        {mode.name} mode · {speed.name}
+      </p>
       <h2 className="card-title">{mode.tagline}</h2>
       <ul className="rules">
         {mode.rules.map((r) => (
           <li key={r}>{r}</li>
         ))}
       </ul>
-      {best > 0 && <p className="card-best">Your best: {best}</p>}
+      {best > 0 && (
+        <p className="card-best">
+          Your best on {speed.name}: {best}
+        </p>
+      )}
     </>
   );
 }
