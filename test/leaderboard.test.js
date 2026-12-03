@@ -38,7 +38,7 @@ function playRun(modeId, seed, { maxTicks = 3000 } = {}) {
     step(game);
     recordTurn(turns, game, prev);
   }
-  return { mode: modeId, seed, turns, ticks: game.tick, score: game.score };
+  return { mode: modeId, speed: 'medium', seed, turns, ticks: game.tick, score: game.score };
 }
 
 const post = (body) =>
@@ -86,7 +86,8 @@ test('GET returns an empty board for every mode at first', async () => {
   const res = await handleScores(get(), createMemoryStore(), opts);
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.deepEqual(body.boards, { classic: [], echo: [], shift: [] });
+  const empty = { slow: [], medium: [], fast: [] };
+  assert.deepEqual(body.boards, { classic: empty, echo: empty, shift: empty });
 });
 
 test('POST a verified run puts it on the board', async () => {
@@ -102,8 +103,9 @@ test('POST a verified run puts it on the board', async () => {
   assert.equal(body.entries[0].seed, undefined, 'seed is not exposed');
 
   const boards = (await (await handleScores(get(), store, opts)).json()).boards;
-  assert.equal(boards.echo.length, 1);
-  assert.equal(boards.classic.length, 0);
+  assert.equal(boards.echo.medium.length, 1);
+  assert.equal(boards.echo.fast.length, 0);
+  assert.equal(boards.classic.medium.length, 0);
 });
 
 test('POST with a faked score is rejected', async () => {
@@ -127,7 +129,7 @@ test('only the top 10 are kept, best first', async () => {
     if (run.score > 0) runs.push(run);
   }
   for (const run of runs) await handleScores(post({ ...run, name: `P${run.seed}` }), store, opts);
-  const board = (await (await handleScores(get(), store, opts)).json()).boards.classic;
+  const board = (await (await handleScores(get(), store, opts)).json()).boards.classic.medium;
   assert.equal(board.length, TOP_N);
   for (let i = 1; i < board.length; i++) assert.ok(board[i - 1].score >= board[i].score);
   const expectedLowest = runs.map((r) => r.score).sort((a, b) => b - a)[TOP_N - 1];
@@ -152,6 +154,30 @@ test('concurrent writes do not lose entries (compare-and-set retry)', async () =
     if (run.score > 0) runs.push(run);
   }
   await Promise.all(runs.map((run, i) => handleScores(post({ ...run, name: `Racer ${i}` }), store, opts)));
-  const board = (await (await handleScores(get(), store, opts)).json()).boards.shift;
+  const board = (await (await handleScores(get(), store, opts)).json()).boards.shift.medium;
   assert.equal(board.length, 4);
+});
+
+test('each speed has its own board', async () => {
+  const store = createMemoryStore();
+  const fast = playRun('classic', 21);
+  const slow = playRun('classic', 22);
+  await handleScores(post({ ...fast, speed: 'fast', name: 'Quick' }), store, opts);
+  await handleScores(post({ ...slow, speed: 'slow', name: 'Steady' }), store, opts);
+  const { classic } = (await (await handleScores(get(), store, opts)).json()).boards;
+  assert.deepEqual(classic.fast.map((e) => e.name), ['Quick']);
+  assert.deepEqual(classic.slow.map((e) => e.name), ['Steady']);
+  assert.equal(classic.medium.length, 0);
+});
+
+test('a run cannot be sent again under a different speed', async () => {
+  const store = createMemoryStore();
+  const run = playRun('echo', 31);
+  assert.equal((await handleScores(post({ ...run, speed: 'slow', name: 'Ada' }), store, opts)).status, 201);
+  assert.equal((await handleScores(post({ ...run, speed: 'fast', name: 'Ada' }), store, opts)).status, 409);
+});
+
+test('an unknown speed is rejected', async () => {
+  const run = playRun('classic', 41);
+  assert.equal((await handleScores(post({ ...run, speed: 'warp', name: 'Ada' }), createMemoryStore(), opts)).status, 400);
 });

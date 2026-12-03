@@ -1,6 +1,6 @@
 import Overlay from './Overlay.jsx';
 
-export default function GameStage({ game, mode, leaderboard, onShowBoard }) {
+export default function GameStage({ game, mode, speed, leaderboard, onShowBoard }) {
   const { canvasRef, stageRef, stageHandlers, ui, actions } = game;
   const phase = ui?.phase ?? 'ready';
   const crashed = phase === 'over' && !ui?.won;
@@ -17,6 +17,7 @@ export default function GameStage({ game, mode, leaderboard, onShowBoard }) {
       <Overlay
         ui={ui}
         mode={mode}
+        speed={speed}
         onPrimary={actions.primary}
         leaderboard={leaderboard}
         getRun={actions.getRun}

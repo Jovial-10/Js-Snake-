@@ -7,7 +7,7 @@ The classic snake game, with a twist or two. Pick a mode and play right in your 
 | Mode | What's different |
 |------|------------------|
 | **Classic** | The original. Eat orbs, grow longer, and don't crash into a wall or your own tail. |
-| **Echo** | Every 10 seconds, a ghost of you appears and replays your run from the very start. Touch a ghost and you lose. The more ghosts on the board, the more each orb is worth. |
+| **Echo** | Every 80 moves, a ghost of you appears and replays your run from the very start. Touch a ghost and you lose. The more ghosts on the board, the more each orb is worth. |
 | **Shift** | Every orb you eat turns the whole board a quarter turn. Your arrow keys don't turn with it, so "up" still means the board's top edge, wherever that is now. A glowing bar marks the top. |
 
 ## How to play
@@ -17,12 +17,15 @@ The classic snake game, with a twist or two. Pick a mode and play right in your 
 | Move | Arrow keys or WASD | Swipe |
 | Start / pause | Space | Tap the board |
 | Switch mode | 1, 2, 3 (or click a mode) | Tap a mode |
+| Change speed | [ and ] (or click Slow, Medium, Fast) | Tap a speed |
 
-Your best score for each mode is saved in your browser.
+### Speed
+
+Pick **Slow**, **Medium**, or **Fast** next to the modes. Medium is the classic pace (8 moves a second), Slow is about 6, and Fast is about 12. You can only change speed between games. Your best score is saved separately for every mode and speed.
 
 ### Leaderboard
 
-Click the trophy button to see the top 10 players for each mode. When a run is good enough, the game-over screen asks for your name so you can join the board.
+Click the trophy button to see the top 10 players for each mode and speed (so Fast players only compete with other Fast players). When a run is good enough, the game-over screen asks for your name so you can join the board.
 
 To keep it fair, the game doesn't just send your score. It sends the list of turns you made, and the server replays your whole game with the same rules to work out the real score. A made-up score won't match, so it gets turned away.
 
@@ -113,6 +116,7 @@ src/
     controller.js      the loop that runs the game 8 steps a second
     render.js          draws the pixel-art board, snake, and effects
     skins.js           snake colors and patterns
+    speeds.js          Slow, Medium, and Fast
     replay.js          records your turns and replays a run to check its score
     api.js             talks to the leaderboard
     sound.js           little sound effects, made in code

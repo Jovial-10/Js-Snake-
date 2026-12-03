@@ -4,6 +4,8 @@ import { sound } from './game/sound.js';
 import { load, save } from './game/storage.js';
 import { useSnakeGame } from './hooks/useSnakeGame.js';
 import ModeSwitcher from './components/ModeSwitcher.jsx';
+import SpeedSwitcher from './components/SpeedSwitcher.jsx';
+import { SPEEDS, getSpeed } from './game/speeds.js';
 import Hud from './components/Hud.jsx';
 import GameStage from './components/GameStage.jsx';
 import SoundToggle from './components/SoundToggle.jsx';
@@ -17,13 +19,19 @@ export default function App() {
   const [modeId, setModeId] = useState(() => getMode(load('mode')).id);
   const [soundOn, setSoundOn] = useState(() => load('sound', true));
   const [skin, setSkin] = useState(() => normalizeSkin(load('skin')));
+  const [speedId, setSpeedId] = useState(() => getSpeed(load('speed')).id);
   const [panel, setPanel] = useState(null); // null | 'customize' | 'leaderboard'
   const mode = getMode(modeId);
 
   const game = useSnakeGame(mode, {
     skin,
+    speedId,
     inputBlocked: panel !== null,
     onModeKey: (i) => MODES[i] && setModeId(MODES[i].id),
+    onSpeedKey: (step) => {
+      const i = SPEEDS.findIndex((s) => s.id === speedId) + step;
+      if (SPEEDS[i]) setSpeedId(SPEEDS[i].id);
+    },
   });
 
   const openPanel = (name) => {
@@ -42,6 +50,7 @@ export default function App() {
 
   useEffect(() => save('mode', modeId), [modeId]);
   useEffect(() => save('skin', skin), [skin]);
+  useEffect(() => save('speed', speedId), [speedId]);
   useEffect(() => {
     sound.setEnabled(soundOn);
     save('sound', soundOn);
@@ -72,24 +81,29 @@ export default function App() {
         </div>
       </header>
 
-      <ModeSwitcher
-        modes={MODES}
-        value={modeId}
-        onChange={setModeId}
-        locked={ui?.phase === 'playing'}
-      />
+      <div className="selectors">
+        <ModeSwitcher modes={MODES} value={modeId} onChange={setModeId} locked={ui?.phase === 'playing'} />
+        <SpeedSwitcher speeds={SPEEDS} value={speedId} onChange={setSpeedId} locked={ui?.phase === 'playing'} />
+      </div>
 
       <Hud ui={ui} mode={mode} />
 
-      <GameStage game={game} mode={mode} leaderboard={leaderboard} onShowBoard={() => openPanel('leaderboard')} />
+      <GameStage
+        game={game}
+        mode={mode}
+        speed={getSpeed(speedId)}
+        leaderboard={leaderboard}
+        onShowBoard={() => openPanel('leaderboard')}
+      />
 
       {panel === 'customize' && <CustomizePanel skin={skin} onChange={setSkin} onClose={closePanel} />}
-      {panel === 'leaderboard' && <LeaderboardPanel leaderboard={leaderboard} initialMode={modeId} onClose={closePanel} />}
+      {panel === 'leaderboard' && <LeaderboardPanel leaderboard={leaderboard} initialMode={modeId} initialSpeed={speedId} onClose={closePanel} />}
 
       <footer className="hints">
         <span className="hide-touch"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> move</span>
         <span className="hide-touch"><kbd>Space</kbd> play / pause</span>
         <span className="hide-touch"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> modes</span>
+        <span className="hide-touch"><kbd>[</kbd><kbd>]</kbd> speed</span>
         <span className="touch-only">Swipe to turn · tap to pause</span>
       </footer>
     </div>

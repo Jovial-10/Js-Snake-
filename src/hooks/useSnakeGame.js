@@ -11,7 +11,7 @@ const KEY_DIRS = {
 
 const SWIPE_MIN_PX = 24;
 
-export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {}) {
+export function useSnakeGame(mode, { skin, speedId, inputBlocked = false, onModeKey, onSpeedKey } = {}) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const ctlRef = useRef(null);
@@ -19,7 +19,7 @@ export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {
 
   // Latest values for listeners that are attached once.
   const live = useRef({});
-  live.current = { ui, onModeKey, inputBlocked };
+  live.current = { ui, onModeKey, onSpeedKey, inputBlocked };
 
   useEffect(() => {
     const ctl = createController(canvasRef.current, { onChange: setUi });
@@ -48,6 +48,10 @@ export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {
     if (skin) ctlRef.current?.setSkin(skin);
   }, [skin]);
 
+  useEffect(() => {
+    if (speedId) ctlRef.current?.setSpeed(speedId);
+  }, [speedId]);
+
   // Keyboard
   useEffect(() => {
     function onKey(e) {
@@ -66,6 +70,8 @@ export function useSnakeGame(mode, { skin, inputBlocked = false, onModeKey } = {
         ctl.pause();
       } else if (/^[1-9]$/.test(e.key) && live.current.ui?.phase !== 'playing') {
         live.current.onModeKey?.(Number(e.key) - 1);
+      } else if ((e.key === '[' || e.key === ']') && live.current.ui?.phase !== 'playing') {
+        live.current.onSpeedKey?.(e.key === ']' ? 1 : -1);
       }
     }
     window.addEventListener('keydown', onKey);

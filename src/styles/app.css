@@ -756,3 +756,30 @@ kbd {
   .lb-row { grid-template-columns: 28px 1fr 48px; }
   .lb-date { display: none; }
 }
+
+/* ---------- Mode + speed row ---------- */
+.selectors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: var(--board);
+}
+.selectors .modes { flex: 1 1 280px; width: auto; max-width: 360px; }
+.selectors .speeds { flex: 0 1 250px; }
+.speeds .modes-pill {
+  background: var(--surface-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.speeds button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.speeds button[aria-pressed='true'] { color: var(--text); }
+.speed-bars { flex: none; }
+.speeds button[aria-pressed='true'] .speed-bars { color: var(--accent); }
+.chips-sm { margin: -4px 0 12px; }
+.chips-sm .chip { padding: 5px 4px; font-size: 13px; }

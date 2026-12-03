@@ -2,11 +2,16 @@
 // Netlify Blobs' getWithMetadata/setJSON shape: the real Blobs store on
 // Netlify, or an in-memory one in dev and tests.
 //
-//   GET  /api/scores  -> { boards: { classic: [...], echo: [...], shift: [...] } }
-//   POST /api/scores  { mode, name, seed, turns, ticks, score }
+//   GET  /api/scores  -> { boards: { classic: { slow: [...], medium: [...], fast: [...] }, echo: {...}, shift: {...} } }
+//   POST /api/scores  { mode, speed, name, seed, turns, ticks, score }
 //                     -> { rank, id, entries }   (rank is null if not top 10)
+//
+// Each mode + speed pair is its own top-10 list, stored under "mode:speed".
 import { replayRun } from '../src/game/replay.js';
 import { MODES } from '../src/game/modes/index.js';
+import { SPEEDS, isSpeed } from '../src/game/speeds.js';
+
+const boardKey = (mode, speed) => `${mode}:${speed}`;
 
 export const TOP_N = 10;
 const MAX_BODY_BYTES = 256 * 1024;
@@ -48,12 +53,14 @@ const json = (status, body) =>
 
 export async function handleScores(request, store, { now = () => new Date(), makeId = randomId } = {}) {
   if (request.method === 'GET') {
-    const boards = {};
+    const boards = Object.fromEntries(MODES.map((m) => [m.id, {}]));
     await Promise.all(
-      MODES.map(async (m) => {
-        const got = await store.getWithMetadata(m.id, { type: 'json' });
-        boards[m.id] = (got?.data ?? []).map(publicEntry);
-      }),
+      MODES.flatMap((m) =>
+        SPEEDS.map(async (s) => {
+          const got = await store.getWithMetadata(boardKey(m.id, s.id), { type: 'json' });
+          boards[m.id][s.id] = (got?.data ?? []).map(publicEntry);
+        }),
+      ),
     );
     return json(200, { boards });
   }
@@ -69,6 +76,7 @@ export async function handleScores(request, store, { now = () => new Date(), mak
     return json(400, { error: 'Bad JSON' });
   }
 
+  if (!isSpeed(body?.speed)) return json(400, { error: 'Unknown speed.' });
   const name = cleanName(body?.name);
   if (!name.ok) return json(400, { error: name.error, field: 'name' });
 
@@ -86,9 +94,18 @@ export async function handleScores(request, store, { now = () => new Date(), mak
     seed: body.seed,
   };
 
+  // A run counts once, whichever speed board it was sent to.
+  const others = await Promise.all(
+    SPEEDS.filter((s) => s.id !== body.speed).map((s) => store.getWithMetadata(boardKey(body.mode, s.id), { type: 'json' })),
+  );
+  if (others.some((got) => got?.data?.some((e) => e.seed === entry.seed))) {
+    return json(409, { error: 'This run is already on the board.' });
+  }
+
+  const key = boardKey(body.mode, body.speed);
   // Read, insert, write only if nobody else wrote in between; retry if they did.
   for (let attempt = 0; attempt < WRITE_RETRIES; attempt++) {
-    const got = await store.getWithMetadata(body.mode, { type: 'json' });
+    const got = await store.getWithMetadata(key, { type: 'json' });
     const entries = got?.data ?? [];
     if (entries.some((e) => e.seed === entry.seed)) return json(409, { error: 'This run is already on the board.' });
 
@@ -96,7 +113,7 @@ export async function handleScores(request, store, { now = () => new Date(), mak
     const rank = next.findIndex((e) => e.id === entry.id) + 1 || null;
     if (!rank) return json(200, { rank: null, id: entry.id, entries: entries.map(publicEntry) });
 
-    const res = await store.setJSON(body.mode, next, got ? { onlyIfMatch: got.etag } : { onlyIfNew: true });
+    const res = await store.setJSON(key, next, got ? { onlyIfMatch: got.etag } : { onlyIfNew: true });
     if (res?.modified !== false) return json(201, { rank, id: entry.id, entries: next.map(publicEntry) });
   }
   return json(503, { error: 'Leaderboard is busy, try again.' });

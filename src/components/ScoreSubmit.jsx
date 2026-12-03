@@ -3,13 +3,13 @@ import { qualifies } from '../game/api.js';
 import { load, save } from '../game/storage.js';
 
 // Shown on the game-over card: put your run on the online leaderboard.
-export default function ScoreSubmit({ score, mode, leaderboard, getRun, onShowBoard }) {
+export default function ScoreSubmit({ score, mode, speed, leaderboard, getRun, onShowBoard }) {
   const [name, setName] = useState(() => load('name', ''));
   const [state, setState] = useState('idle'); // idle | sending | done
   const [message, setMessage] = useState('');
   const [nameError, setNameError] = useState('');
 
-  const board = leaderboard.boards?.[mode.id];
+  const board = leaderboard.boards?.[mode.id]?.[speed.id];
   if (score < 1) return null;
 
   if (state === 'done') {
@@ -44,7 +44,7 @@ export default function ScoreSubmit({ score, mode, leaderboard, getRun, onShowBo
     try {
       const res = await leaderboard.submit(run, name);
       save('name', name.trim());
-      setMessage(res.rank ? `You’re #${res.rank} on the ${mode.name} leaderboard!` : 'So close! Someone beat that score first.');
+      setMessage(res.rank ? `You’re #${res.rank} on the ${mode.name} · ${speed.name} leaderboard!` : 'So close! Someone beat that score first.');
       setState('done');
       document.activeElement?.blur(); // hand Space back to the game
     } catch (err) {

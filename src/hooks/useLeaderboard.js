@@ -35,7 +35,7 @@ export function useLeaderboard() {
 
   const submit = useCallback(async (run, name) => {
     const res = await submitRun(run, name);
-    setBoards((b) => ({ ...(b ?? {}), [run.mode]: res.entries }));
+    setBoards((b) => ({ ...(b ?? {}), [run.mode]: { ...(b?.[run.mode] ?? {}), [run.speed]: res.entries } }));
     if (res.rank) {
       setMine((m) => {
         const next = [...m, res.id].slice(-50);

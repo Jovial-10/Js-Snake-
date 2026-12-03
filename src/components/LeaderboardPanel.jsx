@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal.jsx';
 import { MODES } from '../game/modes/index.js';
+import { SPEEDS } from '../game/speeds.js';
 
-export default function LeaderboardPanel({ leaderboard, initialMode, onClose }) {
+export default function LeaderboardPanel({ leaderboard, initialMode, initialSpeed, onClose }) {
   const [tab, setTab] = useState(initialMode);
+  const [speed, setSpeed] = useState(initialSpeed);
   const { boards, status, error, mine, refresh } = leaderboard;
   const mode = MODES.find((m) => m.id === tab);
-  const entries = boards?.[tab] ?? [];
+  const entries = boards?.[tab]?.[speed] ?? [];
+  const speedName = SPEEDS.find((s) => s.id === speed)?.name;
 
   useEffect(() => {
     refresh();
@@ -19,6 +22,14 @@ export default function LeaderboardPanel({ leaderboard, initialMode, onClose }) 
         {MODES.map((m) => (
           <button key={m.id} type="button" role="tab" aria-selected={m.id === tab} onClick={() => setTab(m.id)}>
             {m.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="chips chips-sm" role="radiogroup" aria-label="Speed">
+        {SPEEDS.map((s) => (
+          <button key={s.id} type="button" className="chip" role="radio" aria-checked={s.id === speed} aria-pressed={s.id === speed} onClick={() => setSpeed(s.id)}>
+            {s.name}
           </button>
         ))}
       </div>
@@ -39,7 +50,9 @@ export default function LeaderboardPanel({ leaderboard, initialMode, onClose }) 
       ) : entries.length === 0 ? (
         <div className="lb-empty">
           <p className="lb-empty-title">No scores yet</p>
-          <p>Be the first on the {mode.name} board.</p>
+          <p>
+            Be the first on the {mode.name} · {speedName} board.
+          </p>
         </div>
       ) : (
         <ol className="lb-list">
