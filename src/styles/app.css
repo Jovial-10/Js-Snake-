@@ -285,6 +285,7 @@ button { font: inherit; color: inherit; }
 }
 .board.no-anim { transition: none; }
 .board canvas {
+  image-rendering: pixelated;
   display: block;
   width: 100%;
   height: 100%;

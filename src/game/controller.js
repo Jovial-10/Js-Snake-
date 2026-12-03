@@ -15,7 +15,6 @@ export function createController(canvas, { onChange }) {
   let mode = null;
   let game = null;
   let phase = 'ready'; // 'ready' | 'playing' | 'paused' | 'over'
-  let prevSnake = null;
   let acc = 0;
   let last = 0;
   let deathAt = 0;
@@ -54,7 +53,6 @@ export function createController(canvas, { onChange }) {
   function reset() {
     game = createGame({ size: BOARD_SIZE, seed: Date.now(), mode });
     phase = 'ready';
-    prevSnake = null;
     deathAt = 0;
     isNewBest = false;
     renderer.clearEffects();
@@ -91,7 +89,6 @@ export function createController(canvas, { onChange }) {
   }
 
   function tick() {
-    prevSnake = game.snake.map((c) => ({ ...c }));
     const head = game.snake[0];
     const ateAt = game.food;
     const ev = step(game);
@@ -110,7 +107,6 @@ export function createController(canvas, { onChange }) {
     if (ev.died) {
       phase = 'over';
       deathAt = performance.now();
-      prevSnake = null;
       renderer.burst(head, PALETTE.danger, 22);
       sound.die();
       const best = load(bestKey(), 0);
@@ -136,8 +132,7 @@ export function createController(canvas, { onChange }) {
         tick();
       }
     }
-    const alpha = phase === 'playing' || phase === 'paused' ? acc / TICK_MS : 1;
-    renderer.draw(game, { alpha, prevSnake: phase === 'over' ? null : prevSnake, now, deathAt });
+    renderer.draw(game, { now, deathAt });
   }
 
   function run() {
@@ -155,6 +150,7 @@ export function createController(canvas, { onChange }) {
     primary,
     turn,
     resize: renderer.resize,
+    setSkin: renderer.setSkin,
     run,
     destroy,
     get game() {

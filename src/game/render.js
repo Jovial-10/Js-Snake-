@@ -1,62 +1,112 @@
-// Canvas drawing. Reads game state, never changes it.
+// Pixel-art canvas drawing. Reads game state, never changes it.
 //
-// Smooth movement: the game moves in whole cells 8 times a second, but we draw
-// at 60fps. `alpha` (0..1) is how far we are between the previous tick and the
-// current one, so the head glides into its new cell and the tail glides out.
+// Everything is drawn on a small low-resolution canvas (8 pixels per square),
+// then scaled up with smoothing off so the pixels stay crisp. A blurred copy
+// of the bright layer is added on top for the neon glow.
 import { DIRS } from './engine.js';
 import { ghostBodies } from './modes/echo.js';
+import { DEFAULT_SKIN, headColor, segmentStyle, mix } from './skins.js';
+
+export const CELL_PX = 8;
 
 export const PALETTE = {
-  boardTop: '#121a2b',
-  boardBottom: '#0b101c',
-  grid: 'rgba(255,255,255,0.035)',
-  head: '#c9ffd9',
-  tail: '#2fb36a',
+  tileA: '#0f1524',
+  tileB: '#121a2b',
   eye: '#08110c',
   food: '#ff5d7a',
+  foodLight: '#ffc2cf',
+  foodDark: '#c23356',
+  tongue: '#ff5d7a',
   danger: '#ff5d7a',
+  dead: '#4a3540',
   ghosts: ['#9aa8ff', '#e08bff', '#6fe3ff', '#ffc46b', '#ff8fb1'],
 };
 
-// Overshoots a little past 1, then settles. Clamped: at t=0 float error can dip below 0.
-export const easeOutBack = (t) => Math.max(0, 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
-const lerp = (a, b, t) => a + (b - a) * t;
-const lerpPt = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+// 8x8 food sprite. X = body, H = highlight, D = shadow.
+const FOOD_SPRITE = [
+  '..XXXX..',
+  '.XHHXXX.',
+  'XHHXXXXX',
+  'XHXXXXXX',
+  'XXXXXXXX',
+  'XXXXXXDX',
+  '.XXXXDD.',
+  '..XXXX..',
+];
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
+  const board = document.createElement('canvas'); // static checkerboard
+  const sprites = document.createElement('canvas'); // everything that moves
+  const glow = document.createElement('canvas'); // tiny copy, blurred when scaled up
+  const sctx = sprites.getContext('2d');
+  const gctx = glow.getContext('2d');
+
+  let res = 0;
+  let cssSize = 0;
+  let skin = DEFAULT_SKIN;
   let particles = [];
   let ripples = [];
   let lastNow = 0;
+  let foodKey = '';
   let foodBornAt = 0;
-  let lastFoodKey = '';
 
-  function resize(cssSize) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(cssSize * dpr);
-    canvas.height = Math.round(cssSize * dpr);
+  function setSkin(next) {
+    skin = next;
   }
 
-  // Effects are in board units (cells), so they survive canvas resizes.
-  function burst(cell, color, count = 14) {
+  function resize(size) {
+    cssSize = size;
+    fitCanvas();
+  }
+
+  // Backing store is a whole multiple of the low-res board, so every game
+  // pixel maps to the same number of screen pixels.
+  function fitCanvas() {
+    if (!res || !cssSize) return;
+    const dpr = window.devicePixelRatio || 1;
+    const k = Math.max(1, Math.round((cssSize * dpr) / res));
+    if (canvas.width !== res * k) {
+      canvas.width = res * k;
+      canvas.height = res * k;
+    }
+  }
+
+  function ensureSize(size) {
+    if (res === size * CELL_PX) return;
+    res = size * CELL_PX;
+    sprites.width = sprites.height = res;
+    glow.width = glow.height = res / 4;
+    board.width = board.height = res;
+    const bctx = board.getContext('2d');
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        bctx.fillStyle = (x + y) % 2 ? PALETTE.tileA : PALETTE.tileB;
+        bctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX);
+      }
+    }
+    fitCanvas();
+  }
+
+  // Effects are in board squares, so they don't depend on canvas size.
+  function burst(cell, color, count = 12) {
     for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const speed = 2 + Math.random() * 3;
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const speed = 2.5 + Math.random() * 3;
       particles.push({
         x: cell.x + 0.5,
         y: cell.y + 0.5,
         vx: Math.cos(a) * speed,
         vy: Math.sin(a) * speed,
         life: 0,
-        max: 0.45 + Math.random() * 0.25,
-        size: 0.08 + Math.random() * 0.08,
+        max: 0.35 + Math.random() * 0.25,
         color,
       });
     }
   }
 
   function ripple(cell, color) {
-    ripples.push({ x: cell.x + 0.5, y: cell.y + 0.5, t: 0, color });
+    ripples.push({ x: cell.x, y: cell.y, t: 0, color });
   }
 
   function clearEffects() {
@@ -64,232 +114,198 @@ export function createRenderer(canvas) {
     ripples = [];
   }
 
-  function draw(game, { alpha = 1, prevSnake = null, now = 0, deathAt = 0 } = {}) {
+  function draw(game, { now = 0, deathAt = 0 } = {}) {
+    ensureSize(game.size);
     const dt = lastNow ? Math.min((now - lastNow) / 1000, 0.05) : 0;
     lastNow = now;
-    const px = canvas.width;
-    const cell = px / game.size;
 
-    drawBoard(game.size, cell, px);
+    sctx.clearRect(0, 0, res, res);
+    if (game.mode.id === 'echo') drawGhosts(game, now);
+    drawFood(game, now);
+    drawSnake(game, now, deathAt ? (now - deathAt) / 1000 : 0);
+    drawEffects(dt);
 
-    if (game.mode.id === 'echo') drawGhosts(game, cell, alpha, now);
+    // Compose: board, glow, crisp sprites.
+    const W = canvas.width;
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(board, 0, 0, W, W);
 
-    drawFood(game, cell, now);
+    gctx.clearRect(0, 0, glow.width, glow.height);
+    gctx.imageSmoothingEnabled = true;
+    gctx.drawImage(sprites, 0, 0, glow.width, glow.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.7 + 0.1 * Math.sin(now / 300);
+    ctx.drawImage(glow, 0, 0, W, W);
+    // A second, wider and fainter halo
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(glow, -W * 0.015, -W * 0.015, W * 1.03, W * 1.03);
 
-    const deadFor = deathAt ? (now - deathAt) / 1000 : 0;
-    const points = bodyPath(game.snake, prevSnake, game.over ? 1 : alpha);
-    drawSnake(points, cell, game, deadFor);
-
-    drawEffects(cell, dt);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprites, 0, 0, W, W);
   }
 
-  function drawBoard(size, cell, px) {
-    const g = ctx.createLinearGradient(0, 0, 0, px);
-    g.addColorStop(0, PALETTE.boardTop);
-    g.addColorStop(1, PALETTE.boardBottom);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, px, px);
+  // ---- Snake ----
+  function drawSnake(game, now, deadFor) {
+    const snake = game.snake;
+    const n = snake.length;
+    const dying = game.over && !game.won;
+    const tint = (c) => (dying ? deathColor(c, deadFor) : c);
 
-    ctx.fillStyle = PALETTE.grid;
-    const r = Math.max(1, cell * 0.06);
-    for (let y = 1; y < size; y++) {
-      for (let x = 1; x < size; x++) {
-        ctx.beginPath();
-        ctx.arc(x * cell, y * cell, r, 0, Math.PI * 2);
-        ctx.fill();
+    // Tail first so the head draws on top.
+    for (let i = n - 1; i >= 1; i--) {
+      const { fill, accent } = segmentStyle(skin, i, n);
+      block(snake[i], tint(fill));
+      bridge(snake[i], snake[i - 1], tint(fill));
+      if (accent) {
+        // Scales: two darker pixels, alternating sides per segment.
+        const o = i % 2 ? [2, 2, 5, 5] : [5, 2, 2, 5];
+        px(snake[i].x * CELL_PX + o[0], snake[i].y * CELL_PX + o[1], tint(accent));
+        px(snake[i].x * CELL_PX + o[2], snake[i].y * CELL_PX + o[3], tint(accent));
       }
+    }
+
+    // Head: a full 8x8 square with the corners clipped.
+    const h = snake[0];
+    const hx = h.x * CELL_PX;
+    const hy = h.y * CELL_PX;
+    sctx.fillStyle = tint(headColor(skin));
+    sctx.fillRect(hx + 1, hy, 6, 8);
+    sctx.fillRect(hx, hy + 1, 8, 6);
+
+    drawFace(game, hx, hy, now, dying);
+  }
+
+  function drawFace(game, hx, hy, now, dying) {
+    const d = DIRS[game.dir];
+    // Eyes sit on the side of the head facing forward.
+    let eyes;
+    if (d.x === 1) eyes = [[5, 2], [5, 5]];
+    else if (d.x === -1) eyes = [[2, 2], [2, 5]];
+    else if (d.y === -1) eyes = [[2, 2], [5, 2]];
+    else eyes = [[2, 5], [5, 5]];
+    for (const [ex, ey] of eyes) {
+      if (dying) {
+        // X eyes: 3x3 pixel crosses
+        for (const [dx, dy] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) px(hx + ex + dx, hy + ey + dy, PALETTE.eye);
+      } else {
+        px(hx + ex, hy + ey, PALETTE.eye);
+      }
+    }
+    // Tongue flicks out now and then.
+    if (!game.over && now % 1600 < 180) {
+      sctx.fillStyle = PALETTE.tongue;
+      if (d.x) sctx.fillRect(d.x > 0 ? hx + 8 : hx - 2, hy + 3, 2, 2);
+      else sctx.fillRect(hx + 3, d.y > 0 ? hy + 8 : hy - 2, 2, 2);
     }
   }
 
-  function drawFood(game, cell, now) {
+  // 6x6 body square inset by one pixel.
+  function block(c, color) {
+    sctx.fillStyle = color;
+    sctx.fillRect(c.x * CELL_PX + 1, c.y * CELL_PX + 1, 6, 6);
+  }
+
+  // A narrower 4-pixel joint across the gap between neighboring squares, so
+  // the body reads as a chain of segments rather than one pipe.
+  function bridge(a, b, color) {
+    sctx.fillStyle = color;
+    if (a.y === b.y) {
+      const x = Math.min(a.x, b.x) * CELL_PX + 7;
+      sctx.fillRect(x, a.y * CELL_PX + 2, 2, 4);
+    } else {
+      const y = Math.min(a.y, b.y) * CELL_PX + 7;
+      sctx.fillRect(a.x * CELL_PX + 2, y, 4, 2);
+    }
+  }
+
+  function px(x, y, color) {
+    sctx.fillStyle = color;
+    sctx.fillRect(x, y, 1, 1);
+  }
+
+  // ---- Food ----
+  function drawFood(game, now) {
     if (!game.food) return;
     const key = `${game.food.x},${game.food.y}`;
-    if (key !== lastFoodKey) {
-      lastFoodKey = key;
+    if (key !== foodKey) {
+      foodKey = key;
       foodBornAt = now;
     }
-    const grow = Math.min(1, Math.max(0, (now - foodBornAt) / 280));
-    const scale = easeOutBack(grow);
-    const cx = (game.food.x + 0.5) * cell;
-    const cy = (game.food.y + 0.5) * cell;
-
-    // Halo
-    const pulse = (Math.sin(now / 260) + 1) / 2;
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * (0.9 + pulse * 0.25) * scale);
-    halo.addColorStop(0, 'rgba(255,93,122,0.35)');
-    halo.addColorStop(1, 'rgba(255,93,122,0)');
-    ctx.fillStyle = halo;
-    ctx.fillRect(cx - cell * 1.3, cy - cell * 1.3, cell * 2.6, cell * 2.6);
-
-    // Orb with a highlight
-    const r = cell * 0.3 * scale;
-    const orb = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
-    orb.addColorStop(0, '#ffd0da');
-    orb.addColorStop(0.35, PALETTE.food);
-    orb.addColorStop(1, '#d13a5a');
-    ctx.fillStyle = orb;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(0, r), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawSnake(points, cell, game, deadFor) {
-    const n = points.length;
-    const width = cell * 0.68;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Soft glow under the whole body
-    ctx.save();
-    ctx.shadowColor = 'rgba(94,224,138,0.55)';
-    ctx.shadowBlur = cell * 0.8;
-    ctx.strokeStyle = 'rgba(94,224,138,0.25)';
-    ctx.lineWidth = width;
-    strokePath(points, cell);
-    ctx.restore();
-
-    // Body: one short stroke per segment so the color can fade head -> tail
-    const dying = game.over && !game.won;
-    for (let i = n - 1; i > 0; i--) {
-      const t = i / Math.max(1, n - 1);
-      ctx.strokeStyle = mix(PALETTE.head, PALETTE.tail, Math.min(1, t * 1.2));
-      if (dying) ctx.strokeStyle = deathColor(ctx.strokeStyle, deadFor);
-      ctx.lineWidth = width * (1 - t * 0.28);
-      ctx.beginPath();
-      ctx.moveTo((points[i].x + 0.5) * cell, (points[i].y + 0.5) * cell);
-      ctx.lineTo((points[i - 1].x + 0.5) * cell, (points[i - 1].y + 0.5) * cell);
-      ctx.stroke();
+    const fx = game.food.x * CELL_PX;
+    const fy = game.food.y * CELL_PX;
+    if (now - foodBornAt < 90) {
+      // Pop-in: a small 4x4 seed first, then the full sprite.
+      sctx.fillStyle = PALETTE.food;
+      sctx.fillRect(fx + 2, fy + 2, 4, 4);
+      return;
     }
-
-    // Head + eyes
-    const h = points[0];
-    const hx = (h.x + 0.5) * cell;
-    const hy = (h.y + 0.5) * cell;
-    ctx.fillStyle = dying ? deathColor(PALETTE.head, deadFor) : PALETTE.head;
-    ctx.beginPath();
-    ctx.arc(hx, hy, width * 0.56, 0, Math.PI * 2);
-    ctx.fill();
-
-    const d = DIRS[game.dir];
-    const sx = -d.y;
-    const sy = d.x;
-    ctx.fillStyle = PALETTE.eye;
-    for (const side of [-1, 1]) {
-      const ex = hx + d.x * cell * 0.14 + sx * side * cell * 0.17;
-      const ey = hy + d.y * cell * 0.14 + sy * side * cell * 0.17;
-      ctx.beginPath();
-      if (dying) {
-        // X eyes
-        const k = cell * 0.06;
-        ctx.strokeStyle = PALETTE.eye;
-        ctx.lineWidth = cell * 0.04;
-        ctx.moveTo(ex - k, ey - k);
-        ctx.lineTo(ex + k, ey + k);
-        ctx.moveTo(ex + k, ey - k);
-        ctx.lineTo(ex - k, ey + k);
-        ctx.stroke();
-      } else {
-        ctx.arc(ex, ey, cell * 0.075, 0, Math.PI * 2);
-        ctx.fill();
+    const colors = { X: PALETTE.food, H: PALETTE.foodLight, D: PALETTE.foodDark };
+    FOOD_SPRITE.forEach((row, y) => {
+      for (let x = 0; x < 8; x++) {
+        const c = colors[row[x]];
+        if (c) px(fx + x, fy + y, c);
       }
-    }
+    });
   }
 
-  function drawGhosts(game, cell, alpha, now) {
+  // ---- Echo ghosts ----
+  function drawGhosts(game, now) {
     const { interval } = game.mode.config;
-    const history = game.modeState.history;
     for (const ghost of ghostBodies(game)) {
       const color = PALETTE.ghosts[Math.floor(ghost.born / interval) % PALETTE.ghosts.length];
-      const prev = ghost.age > 0 ? history[ghost.age - 1] : null;
-      const points = bodyPath(ghost.cells, prev, game.over ? 1 : alpha);
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = color;
-      ctx.lineWidth = cell * 0.5;
       if (ghost.active) {
-        ctx.globalAlpha = 0.38;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = cell * 0.6;
+        sctx.globalAlpha = 0.45;
+        ghost.cells.forEach((c, i) => {
+          block(c, color);
+          if (i > 0) bridge(c, ghost.cells[i - 1], color);
+        });
       } else {
-        // Waking up: faint and flickering, dashed outline
-        ctx.globalAlpha = 0.15 + 0.15 * Math.abs(Math.sin(now / 110));
-        ctx.setLineDash([cell * 0.18, cell * 0.22]);
-        ctx.lineWidth = cell * 0.35;
+        // Waking up: hollow, flickering outlines.
+        sctx.globalAlpha = 0.25 + 0.25 * Math.abs(Math.sin(now / 110));
+        sctx.strokeStyle = color;
+        sctx.lineWidth = 1;
+        for (const c of ghost.cells) sctx.strokeRect(c.x * CELL_PX + 1.5, c.y * CELL_PX + 1.5, 5, 5);
       }
-      strokePath(points, cell);
-      ctx.restore();
+      sctx.globalAlpha = 1;
     }
   }
 
-  function drawEffects(cell, dt) {
+  // ---- Particles & ripples ----
+  function drawEffects(dt) {
     particles = particles.filter((p) => (p.life += dt) < p.max);
     for (const p of particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.9;
-      p.vy *= 0.9;
-      ctx.globalAlpha = 1 - p.life / p.max;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x * cell, p.y * cell, p.size * cell, 0, Math.PI * 2);
-      ctx.fill();
+      p.vx *= 0.88;
+      p.vy *= 0.88;
+      sctx.globalAlpha = 1 - p.life / p.max;
+      sctx.fillStyle = p.color;
+      sctx.fillRect(Math.round(p.x * CELL_PX), Math.round(p.y * CELL_PX), 1, 1);
     }
-    ripples = ripples.filter((r) => (r.t += dt) < 0.7);
+    // Ripples grow as square pixel rings, one ring per frame-step.
+    ripples = ripples.filter((r) => (r.t += dt) < 0.6);
     for (const r of ripples) {
-      const k = r.t / 0.7;
-      ctx.globalAlpha = (1 - k) * 0.8;
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = cell * 0.12 * (1 - k);
-      ctx.beginPath();
-      ctx.arc(r.x * cell, r.y * cell, cell * (0.4 + k * 2.4), 0, Math.PI * 2);
-      ctx.stroke();
+      const k = r.t / 0.6;
+      const grow = Math.round(k * 2.5 * CELL_PX);
+      sctx.globalAlpha = 1 - k;
+      sctx.strokeStyle = r.color;
+      sctx.lineWidth = 1;
+      sctx.strokeRect(r.x * CELL_PX - grow + 0.5, r.y * CELL_PX - grow + 0.5, CELL_PX + grow * 2 - 1, CELL_PX + grow * 2 - 1);
     }
-    ctx.globalAlpha = 1;
+    sctx.globalAlpha = 1;
   }
 
-  function strokePath(points, cell) {
-    ctx.beginPath();
-    points.forEach((p, i) => {
-      const x = (p.x + 0.5) * cell;
-      const y = (p.y + 0.5) * cell;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    if (points.length === 1) ctx.lineTo((points[0].x + 0.5) * cell + 0.01, (points[0].y + 0.5) * cell);
-    ctx.stroke();
-  }
-
-  return { resize, draw, burst, ripple, clearEffects };
+  return { resize, draw, burst, ripple, clearEffects, setSkin };
 }
 
-// The shape of a snake partway between two ticks: the head is between its old
-// and new cell, the middle sits on whole cells, and the tail trails behind.
-export function bodyPath(cur, prev, alpha) {
-  if (!prev || alpha >= 1) return cur;
-  const n = cur.length;
-  const head = lerpPt(prev[0], cur[0], alpha);
-  const path = [head, ...cur.slice(1)];
-  const leftCell = prev[n - 1]; // undefined when the snake just grew
-  if (leftCell) path.push(lerpPt(leftCell, cur[n - 1], alpha));
-  return path;
-}
-
-function mix(a, b, t) {
-  const pa = hex(a);
-  const pb = hex(b);
-  return `rgb(${pa.map((v, i) => Math.round(lerp(v, pb[i], t))).join(',')})`;
-}
-
-function hex(c) {
-  if (c.startsWith('rgb')) return c.match(/\d+/g).map(Number);
-  const v = parseInt(c.slice(1), 16);
-  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-}
-
+// Flash red, then settle into a dim grey-red.
 function deathColor(color, deadFor) {
-  // Flash red, then settle into a dim grey-red.
+  const hex = color.startsWith('#') ? color : '#888888';
   const flash = Math.max(0, 1 - deadFor / 0.35);
-  const base = mix(color, '#5a3a44', 0.75);
-  return mix(base, PALETTE.danger, flash);
+  return mix(mix(hex, PALETTE.dead, 0.7), PALETTE.danger, flash);
 }

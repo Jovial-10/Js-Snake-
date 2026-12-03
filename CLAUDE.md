@@ -19,7 +19,8 @@ Two layers. Keep them separate.
    - `engine.js`: pure, deterministic rules. `createGame`, `step`, `queueTurn`, `spawnFood`. Mutates the state object passed in. Seeded RNG (`rng.js`) makes games reproducible in tests.
    - `modes/*.js`: a mode is a plain object with optional hooks: `init`, `onEat`, `afterMove` (return a death cause string to end the game), `blockedCells`, `foodValue`, plus UI metadata `name`, `tagline`, `accent`, `rules`. Register in `modes/index.js`.
    - `controller.js`: owns the fixed-step loop (`TICK_MS = 125`, so 8 ticks/s), phases (`ready | playing | paused | over`), effects, sound, best scores. Emits a small `ui` snapshot via `onChange`, only on ticks and phase changes, never every frame.
-   - `render.js`: canvas drawing at 60fps. `bodyPath()` interpolates between the previous and current tick for smooth movement. Draws only; never mutates game state.
+   - `render.js`: pixel-art drawing at 60fps. Draws on a low-res canvas (`CELL_PX = 8` pixels per square), scales it up with smoothing off, and adds a blurred glow layer. Movement snaps a whole square per tick (the user chose this over gliding). Draws only; never mutates game state.
+   - `skins.js`: snake colors and patterns (pure functions, unit tested).
 2. **React (`src/App.jsx`, `src/components/`, `src/hooks/useSnakeGame.js`)**: menus, HUD, overlay, input. The hook creates one controller for the page's lifetime and forwards keyboard/touch input to it.
 
 Mode-specific behavior worth knowing:

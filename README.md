@@ -56,7 +56,7 @@ The game is split in two parts:
 - **The game rules** (`src/game/`) are plain JavaScript. They know nothing about the screen, which makes them easy to test.
 - **The interface** (`src/App.jsx`, `src/components/`) is built with React. It shows the menus, score, and buttons.
 
-The game moves 8 steps per second. The screen redraws about 60 times per second, and in between steps it slides the snake smoothly from one square to the next.
+The snake moves one square at a time, 8 times per second. The board is pixel art: it's drawn on a tiny 160×160 picture and blown up with sharp edges, then a soft glow is added on top so the colors shine.
 
 ```mermaid
 flowchart TD
@@ -69,7 +69,7 @@ flowchart TD
 
     Ctl --> Loop{Every screen frame}
     Loop -->|125 ms have passed| Step[Move the snake one square<br/>engine.js]
-    Loop -->|always| Draw[Draw the board, sliding<br/>the snake between squares<br/>render.js]
+    Loop -->|always| Draw[Draw the pixel-art board<br/>and add the glow<br/>render.js]
 
     Step --> Mode[Mode adds its twist<br/>Classic, Echo or Shift]
     Mode --> Check{What happened?}
@@ -91,7 +91,7 @@ src/
     engine.js          rules: moving, eating, crashing
     modes/             Classic, Echo, Shift, plus the list of modes
     controller.js      the loop that runs the game 8 steps a second
-    render.js          draws everything on the canvas
+    render.js          draws the pixel-art board, snake, and effects
     sound.js           little sound effects, made in code
   hooks/useSnakeGame.js  links the game to React (keys, swipes, resizing)
   components/        the menus, score bar, and buttons
